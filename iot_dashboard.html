@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Akıllı Fabrika | IoT Veri Paneli</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --text-main: #f8f9fa;
+            --text-muted: #a0aec0;
+            --panel-bg: rgba(20, 25, 40, 0.6);
+            --panel-border: rgba(255, 255, 255, 0.08);
+            --accent-blue: #00d2ff;
+            --accent-purple: #7a28cb;
+            --accent-green: #00ed70;
+            --accent-red: #ff3366;
+            --accent-orange: #ff9f43;
+            --glow-blue: 0 0 20px rgba(0, 210, 255, 0.5);
+            --glow-purple: 0 0 20px rgba(122, 40, 203, 0.5);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(122, 40, 203, 0.1), transparent 30%),
+                radial-gradient(circle at 90% 80%, rgba(0, 210, 255, 0.1), transparent 30%);
+            background-attachment: fixed;
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism Classes */
+        .glass {
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--panel-border);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s ease, border-color 0.3s ease;
+        }
+        .glass:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+            border-color: rgba(255, 255, 255, 0.15);
+        }
+
+        /* Header */
+        header {
+            padding: 20px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--panel-border);
+            background: rgba(11, 15, 25, 0.8);
+            backdrop-filter: blur(20px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        .logo {
+            font-size: 26px;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .logo i {
+            background: transparent;
+            -webkit-text-fill-color: var(--accent-blue);
+            text-shadow: var(--glow-blue);
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--accent-green);
+            background: rgba(0, 237, 112, 0.08);
+            padding: 8px 20px;
+            border-radius: 30px;
+            border: 1px solid rgba(0, 237, 112, 0.2);
+            box-shadow: inset 0 0 10px rgba(0, 237, 112, 0.1);
+        }
+
+        .pulse-dot {
+            width: 10px;
+            height: 10px;
+            background-color: var(--accent-green);
+            border-radius: 50%;
+            animation: pulse-green 1.5s infinite;
+        }
+
+        /* Grid Layout */
+        .dashboard {
+            padding: 30px 40px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 24px;
+            flex: 1;
+        }
+
+        /* Metrics Widgets */
+        .metric-card {
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        
+        .metric-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .metric-title {
+            color: var(--text-muted);
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+        
+        .metric-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+        
+        .icon-blue { background: rgba(0, 210, 255, 0.1); color: var(--accent-blue); }
+        .icon-purple { background: rgba(122, 40, 203, 0.1); color: var(--accent-purple); }
+        .icon-green { background: rgba(0, 237, 112, 0.1); color: var(--accent-green); }
+        .icon-orange { background: rgba(255, 159, 67, 0.1); color: var(--accent-orange); }
+
+        .metric-value-container {
+            margin-top: 20px;
+        }
+
+        .metric-value {
+            font-size: 36px;
+            font-weight: 800;
+            line-height: 1.2;
+            letter-spacing: -0.5px;
+        }
+
+        .metric-trend {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 13px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            margin-top: 8px;
+        }
+
+        .trend-up { color: var(--accent-green); }
+        .trend-down { color: var(--accent-red); }
+
+        /* Factory Animation Area */
+        .factory-animation {
+            grid-column: span 3;
+            min-height: 450px;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin: 0 0 20px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .digital-twin {
+            flex: 1;
+            position: relative;
+            background: rgba(0,0,0,0.2);
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.05);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 40px 60px;
+        }
+
+        /* SVG Data Lines */
+        .svg-canvas {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+        
+        .data-line {
+            fill: none;
+            stroke: rgba(0, 210, 255, 0.2);
+            stroke-width: 3;
+            stroke-dasharray: 8 8;
+            animation: moveDash 30s linear infinite;
+        }
+        
+        @keyframes moveDash {
+            to { stroke-dashoffset: -1000; }
+        }
+
+        /* Server / Machine nodes */
+        .node {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .machines-column {
+            display: flex;
+            flex-direction: column;
+            gap: 40px;
+            justify-content: center;
+            height: 100%;
+        }
+
+        .machine {
+            background: linear-gradient(145deg, rgba(30,35,50,0.9), rgba(15,20,30,0.9));
+            border: 1px solid rgba(0, 210, 255, 0.3);
+            border-radius: 12px;
+            width: 140px;
+            padding: 16px;
+            text-align: center;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4), inset 0 0 15px rgba(0, 210, 255, 0.1);
+            transition: all 0.3s;
+        }
+        
+        .machine.active {
+            border-color: var(--accent-green);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4), inset 0 0 15px rgba(0, 237, 112, 0.2);
+        }
+        .machine.warning {
+            border-color: var(--accent-orange);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4), inset 0 0 15px rgba(255, 159, 67, 0.2);
+        }
+
+        .machine-icon-wrap {
+            font-size: 28px;
+            color: var(--accent-blue);
+            margin-bottom: 8px;
+            position: relative;
+        }
+        
+        .machine.active .machine-icon-wrap { color: var(--accent-green); }
+        .machine.warning .machine-icon-wrap { color: var(--accent-orange); }
+
+        .machine-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .machine-stat {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-family: 'Inter', sans-serif;
+            margin-top: 6px;
+            background: rgba(0,0,0,0.3);
+            padding: 4px;
+            border-radius: 4px;
+        }
+
+        .machine-activity {
+            width: 100%;
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            margin-top: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .activity-bar {
+            height: 100%;
+            background: var(--accent-blue);
+            width: 0%;
+            transition: width 0.5s;
+        }
+        .machine.active .activity-bar { background: var(--accent-green); }
+        .machine.warning .activity-bar { background: var(--accent-orange); }
+
+        /* Gateway Server Node */
+        .gateway-server {
+            background: linear-gradient(145deg, rgba(40,25,60,0.9), rgba(20,15,30,0.9));
+            border: 2px solid var(--accent-purple);
+            border-radius: 50%;
+            width: 180px;
+            height: 180px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: var(--glow-purple), inset 0 0 30px rgba(122, 40, 203, 0.4);
+            animation: float 6s ease-in-out infinite;
+        }
+
+        .gateway-icon {
+            font-size: 48px;
+            color: #fff;
+            text-shadow: 0 0 10px var(--accent-purple);
+            margin-bottom: 12px;
+        }
+
+        .gateway-status {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--accent-green);
+            background: rgba(0, 0, 0, 0.4);
+            padding: 4px 12px;
+            border-radius: 20px;
+            letter-spacing: 1px;
+        }
+
+        /* Pulsing data packets on lines */
+        .data-packet {
+            width: 14px;
+            height: 14px;
+            background-color: var(--accent-blue);
+            border-radius: 50%;
+            position: absolute;
+            box-shadow: 0 0 10px var(--accent-blue), 0 0 20px #fff;
+            z-index: 3;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* System Logs / Feeds */
+        .log-feed {
+            grid-column: span 1;
+            display: flex;
+            flex-direction: column;
+            padding: 30px 24px;
+            max-height: 450px;
+        }
+
+        .log-container {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding-right: 5px;
+        }
+
+        .log-container::-webkit-scrollbar {
+            width: 6px;
+        }
+        .log-container::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+        }
+        .log-container::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+        }
+
+        .log-item {
+            background: rgba(0,0,0,0.3);
+            border-left: 3px solid var(--accent-blue);
+            padding: 12px 16px;
+            border-radius: 0 8px 8px 0;
+            font-family: 'Inter', monospace;
+            font-size: 12px;
+            animation: slideInLeft 0.3s ease-out;
+            position: relative;
+        }
+
+        .log-item::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 0; width: 100%; height: 100%;
+            background: linear-gradient(90deg, rgba(0,210,255,0.1), transparent);
+            pointer-events: none;
+        }
+
+        .log-item.log-warning { border-left-color: var(--accent-orange); }
+        .log-item.log-warning::before { background: linear-gradient(90deg, rgba(255,159,67,0.1), transparent); }
+        
+        .log-item.log-success { border-left-color: var(--accent-green); }
+        .log-item.log-success::before { background: linear-gradient(90deg, rgba(0,237,112,0.1), transparent); }
+
+        .log-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            color: var(--text-muted);
+            font-size: 11px;
+        }
+
+        /* Charts */
+        .chart-panel {
+            grid-column: span 4;
+            padding: 30px;
+            height: 380px;
+            position: relative;
+        }
+
+        /* Animations */
+        @keyframes pulse-green {
+            0% { box-shadow: 0 0 0 0 rgba(0, 237, 112, 0.7); }
+            70% { box-shadow: 0 0 0 8px rgba(0, 237, 112, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 237, 112, 0); }
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        @keyframes slideInLeft {
+            from { opacity: 0; transform: translateX(30px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .dashboard { grid-template-columns: repeat(2, 1fr); }
+            .factory-animation { grid-column: span 2; }
+            .log-feed { grid-column: span 2; max-height: 300px; }
+            .chart-panel { grid-column: span 2; }
+        }
+
+        @media (max-width: 768px) {
+            .dashboard { grid-template-columns: 1fr; padding: 15px; }
+            .factory-animation, .log-feed, .chart-panel { grid-column: span 1; }
+            .digital-twin { flex-direction: column; gap: 40px; padding: 20px; }
+            .machines-column { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 15px; }
+            header { flex-direction: column; gap: 15px; padding: 15px; }
+            /* Mobile'da animasyonu tam göstermek için çizgileri gizlemiyoruz */
+            .svg-canvas { display: block; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <i class="fa-solid fa-industry"></i>
+            Yunus Doğan | IoT Smart Factory
+        </div>
+        <div class="status-badge">
+            <div class="pulse-dot"></div>
+            Sistem Aktif - Canlı Veri Akışı
+        </div>
+    </header>
+
+    <div class="dashboard">
+        
+        <!-- Metrics -->
+        <div class="glass metric-card">
+            <div class="metric-header">
+                <div class="metric-title">Genel Ekipman Etkinliği (OEE)</div>
+                <div class="metric-icon icon-blue"><i class="fa-solid fa-chart-pie"></i></div>
+            </div>
+            <div class="metric-value-container">
+                <div class="metric-value" id="val-oee">87.4%</div>
+                <div class="metric-trend trend-up">
+                    <i class="fa-solid fa-arrow-trend-up"></i> +2.1% son 1 saat
+                </div>
+            </div>
+        </div>
+
+        <div class="glass metric-card">
+            <div class="metric-header">
+                <div class="metric-title">Üretim Hacmi (Adet/DK)</div>
+                <div class="metric-icon icon-purple"><i class="fa-solid fa-boxes-stacked"></i></div>
+            </div>
+            <div class="metric-value-container">
+                <div class="metric-value" id="val-prod">142</div>
+                <div class="metric-trend trend-up">
+                    <i class="fa-solid fa-arrow-trend-up"></i> Optimizasyon devrede
+                </div>
+            </div>
+        </div>
+
+        <div class="glass metric-card">
+            <div class="metric-header">
+                <div class="metric-title">Aktif Sensörler</div>
+                <div class="metric-icon icon-green"><i class="fa-solid fa-satellite-dish"></i></div>
+            </div>
+            <div class="metric-value-container">
+                <div class="metric-value">1,248</div>
+                <div class="metric-trend trend-up" style="color: var(--text-muted);">
+                    <i class="fa-solid fa-check-circle" style="color: var(--accent-green)"></i> %99.8 Ağ Erişilebilirliği
+                </div>
+            </div>
+        </div>
+
+        <div class="glass metric-card">
+            <div class="metric-header">
+                <div class="metric-title">Hata Oranı (Son 24s)</div>
+                <div class="metric-icon icon-orange"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            </div>
+            <div class="metric-value-container">
+                <div class="metric-value" id="val-error">1.2%</div>
+                <div class="metric-trend trend-down">
+                    <i class="fa-solid fa-arrow-trend-down"></i> Hedef: < 2.0%
+                </div>
+            </div>
+        </div>
+
+        <!-- Factory Animation -->
+        <div class="glass factory-animation">
+            <h2 class="panel-title">
+                <i class="fa-solid fa-network-wired" style="color: var(--accent-purple)"></i> 
+                Tesis İkizi (Digital Twin) - Gerçek Zamanlı İzleme
+            </h2>
+            
+            <div class="digital-twin" id="factory-floor">
+                <!-- SVG lines will be drawn here by JS -->
+                <svg class="svg-canvas" id="connections"></svg>
+                
+                <div class="machines-column">
+                    <div class="machine active" id="machine-1">
+                        <div class="machine-icon-wrap"><i class="fa-solid fa-robot"></i></div>
+                        <div class="machine-name">CNC İstasyonu A</div>
+                        <div class="machine-stat">Sıcaklık: <span class="temp-val">45°C</span></div>
+                        <div class="machine-activity"><div class="activity-bar" style="width: 85%"></div></div>
+                    </div>
+                    
+                    <div class="machine active" id="machine-2">
+                        <div class="machine-icon-wrap"><i class="fa-solid fa-fan"></i></div>
+                        <div class="machine-name">Soğutma Kulesi</div>
+                        <div class="machine-stat">RPM: <span class="rpm-val">1200</span></div>
+                        <div class="machine-activity"><div class="activity-bar" style="width: 60%"></div></div>
+                    </div>
+                    
+                    <div class="machine warning" id="machine-3">
+                        <div class="machine-icon-wrap"><i class="fa-solid fa-gears"></i></div>
+                        <div class="machine-name">Montaj Hattı 1</div>
+                        <div class="machine-stat">Titreşim: <span class="vib-val">1.2 mm/s</span></div>
+                        <div class="machine-activity"><div class="activity-bar" style="width: 95%; background: var(--accent-orange)"></div></div>
+                    </div>
+                </div>
+
+                <div class="node">
+                    <div class="gateway-server" id="gateway">
+                        <i class="fa-solid fa-server gateway-icon"></i>
+                        <span style="font-size: 16px; font-weight: 800; letter-spacing: 2px;">BULUT AĞI</span>
+                        <div class="gateway-status">VERİ İŞLENİYOR</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Log Feed -->
+        <div class="glass log-feed">
+            <h2 class="panel-title">
+                <i class="fa-solid fa-list-check" style="color: var(--accent-blue)"></i> 
+                Sistem Olayları
+            </h2>
+            <div class="log-container" id="log-container">
+                <!-- Logs generated by JS -->
+            </div>
+        </div>
+
+        <!-- Chart Panel -->
+        <div class="glass chart-panel">
+            <h2 class="panel-title">
+                <i class="fa-solid fa-chart-line" style="color: var(--accent-green)"></i> 
+                Anlık Performans ve Enerji Tüketimi
+            </h2>
+            <div style="position: relative; height: 300px; width: 100%;">
+                <canvas id="liveChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 1. SVG Line Drawing and Animation ---
+        function drawLines() {
+            const svg = document.getElementById('connections');
+            const gateway = document.getElementById('gateway');
+            const gatewayRect = gateway.getBoundingClientRect();
+            const svgRect = svg.getBoundingClientRect();
+
+            // Gateway center relative to SVG
+            const gwX = gatewayRect.left + gatewayRect.width / 2 - svgRect.left;
+            const gwY = gatewayRect.top + gatewayRect.height / 2 - svgRect.top;
+
+            svg.innerHTML = ''; // clear
+
+            const machines = [
+                document.getElementById('machine-1'),
+                document.getElementById('machine-2'),
+                document.getElementById('machine-3')
+            ];
+
+            window.machineEndpoints = [];
+
+            machines.forEach((m, index) => {
+                const mRect = m.getBoundingClientRect();
+                // Machine center relative to SVG
+                const mX = mRect.left + mRect.width / 2 - svgRect.left;
+                const mY = mRect.top + mRect.height / 2 - svgRect.top;
+
+                // Path: start at machine, curve to gateway
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                // Adaptive curve: if gateway is below the machine (mobile view), curve vertically
+                let d;
+                if (Math.abs(gwY - mY) > Math.abs(gwX - mX)) {
+                    // Vertical curve
+                    const ctrl1X = mX;
+                    const ctrl1Y = mY + (gwY - mY) * 0.5;
+                    const ctrl2X = gwX;
+                    const ctrl2Y = gwY - 50;
+                    d = `M ${mX} ${mY} C ${ctrl1X} ${ctrl1Y}, ${ctrl2X} ${ctrl2Y}, ${gwX} ${gwY}`;
+                } else {
+                    // Horizontal curve
+                    const ctrl1X = mX + (gwX - mX) * 0.5;
+                    const ctrl1Y = mY;
+                    const ctrl2X = gwX - 50;
+                    const ctrl2Y = gwY;
+                    d = `M ${mX} ${mY} C ${ctrl1X} ${ctrl1Y}, ${ctrl2X} ${ctrl2Y}, ${gwX} ${gwY}`;
+                }
+                
+                path.setAttribute('d', d);
+                path.setAttribute('class', 'data-line');
+                
+                if(m.classList.contains('warning')) {
+                    path.style.stroke = 'rgba(255, 159, 67, 0.4)';
+                }
+
+                svg.appendChild(path);
+
+                window.machineEndpoints.push({ path: path, mX, mY, gwX, gwY });
+            });
+        }
+
+        window.addEventListener('resize', drawLines);
+        setTimeout(drawLines, 500); // init
+
+        // --- 2. Animate Data Packets ---
+        function spawnPacket() {
+            if(!window.machineEndpoints || window.machineEndpoints.length === 0) return;
+            
+            const mIndex = Math.floor(Math.random() * 3);
+            const endpoint = window.machineEndpoints[mIndex];
+            if(!endpoint) return;
+
+            const packet = document.createElement('div');
+            packet.className = 'data-packet';
+            
+            // Adjust colors based on machine
+            const machineEl = document.getElementById(`machine-${mIndex+1}`);
+            if(machineEl.classList.contains('warning')) {
+                packet.style.backgroundColor = 'var(--accent-orange)';
+                packet.style.boxShadow = '0 0 10px var(--accent-orange), 0 0 20px #fff';
+            }
+
+            document.getElementById('factory-floor').appendChild(packet);
+
+            // Animate using Web Animations API along the path
+            const pathNode = endpoint.path;
+            const pathLength = pathNode.getTotalLength();
+            
+            let start = null;
+            const duration = 1500 + Math.random() * 1000; // 1.5s to 2.5s
+
+            function animate(time) {
+                if (!start) start = time;
+                const progress = (time - start) / duration;
+
+                if (progress < 1) {
+                    const point = pathNode.getPointAtLength(progress * pathLength);
+                    // Center the packet (14px width/height -> offset by 7)
+                    packet.style.left = `${point.x - 7}px`;
+                    packet.style.top = `${point.y - 7}px`;
+                    
+                    // Fade in/out
+                    if (progress < 0.2) packet.style.opacity = progress * 5;
+                    else if (progress > 0.8) packet.style.opacity = (1 - progress) * 5;
+                    else packet.style.opacity = 1;
+
+                    requestAnimationFrame(animate);
+                } else {
+                    packet.remove();
+                    // trigger glow on gateway
+                    const gw = document.getElementById('gateway');
+                    gw.style.boxShadow = '0 0 40px rgba(0, 210, 255, 0.8), inset 0 0 30px rgba(122, 40, 203, 0.8)';
+                    setTimeout(() => {
+                        gw.style.boxShadow = '';
+                    }, 200);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        setInterval(spawnPacket, 600);
+        setInterval(spawnPacket, 1100);
+
+        // --- 3. Live Logs ---
+        const logMessages = [
+            { t: '[SENSÖR]', m: 'Sıcaklık opt. seviyede.', type: 'success' },
+            { t: '[AĞ]', m: '5G kapsama alanı stabil.', type: 'normal' },
+            { t: '[SİSTEM]', m: 'Veri tabanı senkronizasyonu tamamlandı.', type: 'success' },
+            { t: '[CNC-A]', m: 'İş emri #4502 tamamlandı.', type: 'normal' },
+            { t: '[UYARI]', m: 'Montaj Hattı 1 titreşim eşiği aşıldı! (1.2mm/s)', type: 'warning' },
+            { t: '[AI-ANALİZ]', m: 'Kestirimci bakım: Motor Rulmanı kontrol edilmeli. (7 gün)', type: 'warning' },
+            { t: '[OPT]', m: 'Enerji tüketimi %4 azaltıldı.', type: 'success' }
+        ];
+
+        function addLog() {
+            const container = document.getElementById('log-container');
+            const logTpl = logMessages[Math.floor(Math.random() * logMessages.length)];
+            
+            const logEl = document.createElement('div');
+            logEl.className = `log-item log-${logTpl.type}`;
+            
+            const now = new Date();
+            const timeStr = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`;
+
+            logEl.innerHTML = `
+                <div class="log-header">
+                    <span>${logTpl.t}</span>
+                    <span>${timeStr}</span>
+                </div>
+                <div>${logTpl.m}</div>
+            `;
+
+            container.insertBefore(logEl, container.firstChild);
+
+            if(container.children.length > 15) {
+                container.lastChild.remove();
+            }
+        }
+
+        setInterval(addLog, 2500);
+        addLog(); addLog(); addLog(); // Initial logs
+
+        // --- 4. Chart.js Implementation ---
+        const ctx = document.getElementById('liveChart').getContext('2d');
+        
+        // Gradient for Production Line
+        const gradientProd = ctx.createLinearGradient(0, 0, 0, 300);
+        gradientProd.addColorStop(0, 'rgba(0, 210, 255, 0.5)');
+        gradientProd.addColorStop(1, 'rgba(0, 210, 255, 0.0)');
+
+        // Gradient for Energy Line
+        const gradientEnergy = ctx.createLinearGradient(0, 0, 0, 300);
+        gradientEnergy.addColorStop(0, 'rgba(122, 40, 203, 0.5)');
+        gradientEnergy.addColorStop(1, 'rgba(122, 40, 203, 0.0)');
+
+        const maxDataPoints = 20;
+        const initialDataProd = Array.from({length: maxDataPoints}, () => Math.floor(Math.random() * 20) + 120);
+        const initialDataEnergy = Array.from({length: maxDataPoints}, () => Math.floor(Math.random() * 15) + 60);
+        const labels = Array.from({length: maxDataPoints}, (_, i) => `-${maxDataPoints - i}s`);
+
+        Chart.defaults.color = '#a0aec0';
+        Chart.defaults.font.family = "'Inter', sans-serif";
+
+        const liveChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Üretim (Adet/Dk)',
+                        data: initialDataProd,
+                        borderColor: '#00d2ff',
+                        backgroundColor: gradientProd,
+                        borderWidth: 3,
+                        pointBackgroundColor: '#0b0f19',
+                        pointBorderColor: '#00d2ff',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        fill: true,
+                        tension: 0.4
+                    },
+                    {
+                        label: 'Enerji Tüketimi (kW)',
+                        data: initialDataEnergy,
+                        borderColor: '#7a28cb',
+                        backgroundColor: gradientEnergy,
+                        borderWidth: 3,
+                        borderDash: [5, 5],
+                        pointBackgroundColor: '#0b0f19',
+                        pointBorderColor: '#7a28cb',
+                        pointRadius: 0,
+                        fill: true,
+                        tension: 0.4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        align: 'end',
+                        labels: {
+                            usePointStyle: true,
+                            boxWidth: 8,
+                            padding: 20,
+                            font: { size: 12, weight: '600' }
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(20, 25, 40, 0.9)',
+                        titleColor: '#fff',
+                        bodyColor: '#a0aec0',
+                        borderColor: 'rgba(255,255,255,0.1)',
+                        borderWidth: 1,
+                        padding: 12,
+                        cornerRadius: 8,
+                        displayColors: true
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { color: 'rgba(255,255,255,0.05)', drawBorder: false },
+                        ticks: { maxTicksLimit: 10 }
+                    },
+                    y: {
+                        grid: { color: 'rgba(255,255,255,0.05)', drawBorder: false },
+                        min: 40,
+                        max: 160
+                    }
+                },
+                animation: {
+                    duration: 400,
+                    easing: 'linear'
+                }
+            }
+        });
+
+        // Update Chart Data periodically
+        setInterval(() => {
+            const lastProd = liveChart.data.datasets[0].data[liveChart.data.datasets[0].data.length - 1];
+            const newProd = Math.max(100, Math.min(150, lastProd + (Math.random() - 0.5) * 10));
+            
+            const lastEnergy = liveChart.data.datasets[1].data[liveChart.data.datasets[1].data.length - 1];
+            const newEnergy = Math.max(50, Math.min(90, lastEnergy + (Math.random() - 0.5) * 8));
+
+            liveChart.data.datasets[0].data.push(newProd);
+            liveChart.data.datasets[1].data.push(newEnergy);
+            
+            liveChart.data.datasets[0].data.shift();
+            liveChart.data.datasets[1].data.shift();
+
+            // Update DOM metrics smoothly
+            document.getElementById('val-prod').innerText = Math.round(newProd);
+            
+            const oee = (87.0 + Math.random()).toFixed(1);
+            document.getElementById('val-oee').innerText = `${oee}%`;
+
+            liveChart.update('none'); // update without restarting full animation
+        }, 1000);
+
+        // --- 5. Machine Values Jitter ---
+        setInterval(() => {
+            document.querySelector('.temp-val').innerText = `${(44 + Math.random()*2).toFixed(1)}°C`;
+            document.querySelector('.rpm-val').innerText = Math.floor(1180 + Math.random()*40);
+            document.querySelector('.vib-val').innerText = `${(1.1 + Math.random()*0.3).toFixed(2)} mm/s`;
+        }, 1500);
+
+    </script>
+</body>
+</html>
